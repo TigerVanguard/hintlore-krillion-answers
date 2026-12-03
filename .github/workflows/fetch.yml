@@ -1,0 +1,32 @@
+name: krillion-answers
+on:
+  schedule:
+    - cron: '7 5 * * *'    # UTC 05:07 = 北京 13:07，刚换题：题面 + 期号
+    - cron: '7 17 * * *'   # UTC 17:07 = 北京次日 01:07，白天刷新
+    - cron: '7 3 * * *'    # UTC 03:07 = 北京 11:07，收盘前约 2 小时，最准
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: krillion-answers
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Fetch
+        env:
+          RESPECT_ROBOTS: ${{ vars.RESPECT_ROBOTS || '1' }}
+        run: node scripts/fetch.mjs
+      - name: Commit
+        run: |
+          git config user.name  'hintlore-bot'
+          git config user.email 'bot@hintlore.com'
+          git add data
+          git diff --quiet --cached && echo '无变化' || {
+            git commit -m "answers: $(date -u +%FT%TZ)"; git push;
+          }
